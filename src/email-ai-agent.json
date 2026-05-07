@@ -1,0 +1,882 @@
+{
+  "name": "UEL Email Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            },
+            {}
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "id": "49a147d0-4096-4bc6-af75-fc8b7052b94d",
+      "name": "New Email Received",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -48,
+        1040
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "f1KliUjwGEXwNEb0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $json.email_id }}",
+        "labelIds": [
+          "SPAM"
+        ]
+      },
+      "id": "a4d036fb-a7f5-490f-98d2-b729fca89804",
+      "name": "Apply Spam Label",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        944
+      ],
+      "webhookId": "ae4b1d8b-4cb9-4b8e-a800-bdc3b7806c7a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "f1KliUjwGEXwNEb0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $(\"Parse Classification\").item.json.thread_id }}",
+        "labelIds": [
+          "={{ $json.label_id }}"
+        ]
+      },
+      "id": "aac106c5-75e1-4764-9c90-de20d074fe49",
+      "name": "Apply Category Label",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1424,
+        1136
+      ],
+      "webhookId": "81d1ead8-fe0c-418d-bac0-804064ca3053",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "f1KliUjwGEXwNEb0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "label_applied",
+              "name": "label_applied",
+              "value": "={{ $(\"Map Category to Label\").item.json.label_name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "a4883c64-673a-464b-b962-0eecc7851db6",
+      "name": "Update Label Applied",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1648,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Parse Classification\").item.json.action }}",
+              "rightValue": "schedule",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "id": "6270a7f2-89a2-423b-8d6a-04a02fc57708"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c989b2c9-f266-4bbb-80bc-8ea00df25369",
+      "name": "Has Scheduling Intent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1872,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $(\"Parse Classification\").item.json;\n\nif (!item.date || !item.time) {\n  return [{ json: { ...item, action: 'ignore', is_past_date: true } }];\n}\n\nconst eventDateTime = new Date(item.date + 'T' + item.time + ':00');\nconst now = new Date();\n\nconst isPast = eventDateTime < now;\n\nreturn [{\n  json: {\n    ...item,\n    is_past_date: isPast,\n    action: isPast ? 'ignore' : 'schedule'\n  }\n}];"
+      },
+      "id": "65046200-67b9-4806-accd-3ce6325f15fb",
+      "name": "Check Past Date",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2096,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_past_date }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "2480ede9-cff1-4805-b997-3207f3d5c019"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cca6a880-375e-4024-b52d-43b7ab037205",
+      "name": "Is Past Date?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2320,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "action",
+              "name": "action",
+              "value": "ignore",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "84a0bdf1-def7-4ead-971c-d91f48b7c24e",
+      "name": "Past Date - Ignore",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2544,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $(\"Parse Classification\").item.json.date }}T{{ $(\"Parse Classification\").item.json.time }}:00",
+        "timeMax": "={{ $(\"Parse Classification\").item.json.date }}T{{ $(\"Parse Classification\").item.json.time.split(\":\")[0] }}:59:59",
+        "options": {}
+      },
+      "id": "b3d6b707-565f-4184-8ce2-ce022fb3fca7",
+      "name": "Check Calendar Conflicts",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        2544,
+        1328
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "N1wAi9Q3KcsXDGvC",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const emailData = $input.first().json;\nconst calendarEvents = $input.all().slice(1);\n\nconst hasConflict = calendarEvents.length > 0;\n\nlet suggestedTime = null;\nlet action = 'schedule';\n\nif (hasConflict) {\n  const requestedDateTime = new Date(emailData.date + 'T' + emailData.time + ':00');\n  let nextSlot = new Date(requestedDateTime);\n  nextSlot.setHours(nextSlot.getHours() + 1);\n  \n  if (nextSlot.getHours() >= 18) {\n    nextSlot.setDate(nextSlot.getDate() + 1);\n    nextSlot.setHours(9, 0, 0, 0);\n  }\n  \n  const year = nextSlot.getFullYear();\n  const month = String(nextSlot.getMonth() + 1).padStart(2, '0');\n  const day = String(nextSlot.getDate()).padStart(2, '0');\n  const hours = String(nextSlot.getHours()).padStart(2, '0');\n  const minutes = String(nextSlot.getMinutes()).padStart(2, '0');\n  \n  suggestedTime = year + '-' + month + '-' + day + ' ' + hours + ':' + minutes;\n  action = 'reschedule';\n}\n\nreturn [{\n  json: {\n    ...emailData,\n    conflict_detected: hasConflict,\n    suggested_time: suggestedTime,\n    action: action\n  }\n}];"
+      },
+      "id": "4a674a47-3ab1-4142-9088-e9933e18a656",
+      "name": "Detect Conflict & Find Slot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.conflict_detected }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "eff96b48-8ba4-456e-9eb8-9d50259b8e8e"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "195a0406-812c-4747-8787-e9258c8d5877",
+      "name": "Has Conflict?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2992,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "calendar_event_created",
+              "name": "calendar_event_created",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4cfb2a78-b71f-45e0-bf9d-57c17d076677",
+      "name": "Prepare Conflict Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3440,
+        1424
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "reply",
+              "name": "reply",
+              "value": "={{ $(\"Generate Reply\").item.json.message.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "74ffab09-1253-4d3a-b915-e8e6be785df8",
+      "name": "Update Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4016,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $(\"Parse Classification\").item.json.thread_id }}",
+        "emailType": "text",
+        "message": "={{ $(\"Parse Classification\").item.json.reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "e51b2cbd-2fd2-4dc3-8415-cb38a6c4d237",
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4240,
+        1328
+      ],
+      "webhookId": "19577d5d-70be-46a0-aadd-5e18230f1b79",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "f1KliUjwGEXwNEb0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary"
+        },
+        "start": "={{ $(\"Parse Classification\").item.json.date }}T{{ $(\"Parse Classification\").item.json.time }}:00",
+        "end": "={{ $(\"Parse Classification\").item.json.date }}T{{ $(\"Parse Classification\").item.json.time.split(\":\")[0] === \"23\" ? \"23:59\" : (parseInt($(\"Parse Classification\").item.json.time.split(\":\")[0]) + 1).toString().padStart(2, \"0\") + \":00\" }}:00",
+        "additionalFields": {
+          "description": "={{ $(\"Check Past Date\").item.json.event_title }}\n\n",
+          "summary": "={{ $(\"Check Past Date\").item.json.event_title }}"
+        }
+      },
+      "id": "f604d499-1b34-4d65-9291-d193ff3dd907",
+      "name": "Create Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        3216,
+        1232
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "N1wAi9Q3KcsXDGvC",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "calendar_event_created",
+              "name": "calendar_event_created",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b899c097-92ab-4381-8041-d92a4ef01770",
+      "name": "Update Event Created",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3440,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "action",
+              "name": "action",
+              "value": "ignore",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "48f6de90-cf0a-4764-95a6-e367e274e9b8",
+      "name": "No Scheduling Needed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2096,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Generate a professional email reply (max 80 words).\n\nOriginal Email:\nFrom: {{ $(\"Parse Classification\").item.json.email_from }}\nSubject: {{ $(\"Parse Classification\").item.json.email_subject }}\n\nContext:\n- Category: {{ $(\"Parse Classification\").item.json.classification }}\n- Action: {{ $(\"Detect Conflict & Find Slot\").item.json.action }}\n- Conflict Detected: {{ $(\"Detect Conflict & Find Slot\").item.json.conflict_detected }}\n- Suggested Time: {{ $(\"Detect Conflict & Find Slot\").item.json.suggested_time }}\n- Event Created: {{ $json.calendar_event_created }}\n\nIf action is \"schedule\": Confirm the meeting time.\nIf action is \"reschedule\": Politely mention the conflict and suggest the new time.\nIf action is \"ignore\": Acknowledge the email briefly.\n\nReturn only the email body text, no subject line."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 200,
+          "temperature": 0.7
+        }
+      },
+      "id": "926fba9a-93ae-47a0-b4c1-b81b2492bf7d",
+      "name": "Generate Reply",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        3664,
+        1328
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "xOMYPgV9xIfZ4E8z",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Parse Classification\").item.json.is_spam }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "8bc6ffe4-61e7-4371-ac37-61f5ce5f8b2b"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3c9e94dc-ec6f-4b92-811f-d2275e888404",
+      "name": "Is Spam?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        976,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "/*let raw = $json.output;\n\n// If AI returns ```json ... ```\nraw = raw.replace(/```json/g, '').replace(/```/g, '').trim();\n\n// Convert string → JSON object\nconst parsed = JSON.parse(raw);\n\n// Return as real JSON\nreturn [\n  {\n    json: parsed\n  }\n];*/\n\n\n/*\nlet text = $json.output || $json.response || $json.text;\nconst match = text.match(/```json([\\s\\S]*?)```/);\nif (!match) {\n  throw new Error(\"No JSON block found in AI response\");\n}\nlet parsed = JSON.parse(match[1].trim());\nif (parsed.message_id) {\n  parsed.message_id = parsed.message_id.replace(/[<>]/g, '').trim();\n}\nif (parsed.thread_id) {\n  parsed.thread_id = parsed.thread_id.trim();\n}\nreturn [\n  {\n    json: parsed\n  }\n];*/\n\n\nconst text = $json.output || $json.response || $json.text;\n\n// Extract JSON block\nconst jsonMatch = text.match(/```json\\s*([\\s\\S]*?)\\s*```/);\n\nif (!jsonMatch) {\n  throw new Error(\"No JSON block found\");\n}\n\nlet cleanJson = jsonMatch[1]\n  // Remove comments starting with #\n  .replace(/#.*$/gm, \"\")\n  // Remove trailing commas before } or ]\n  .replace(/,\\s*([}\\]])/g, \"$1\")\n  .trim();\n\n// Parse JSON\nconst data = JSON.parse(cleanJson);\n\nreturn [{ json: data }];\n\n\n\n\n\n\n/*\nconst text = $json.output;\nconst data = {\n  classification: text.match(/\\*\\*Classification:\\*\\*\\s*(.+)/)?.[1]?.trim(),\n  is_spam: text.match(/\\*\\*is_spam:\\*\\*\\s*(.+)/)?.[1]?.trim() === \"true\",\n  date: text.match(/\\*\\*date:\\*\\*\\s*([0-9-]+)/)?.[1]?.trim(),\n  time: text.match(/\\*\\*time:\\*\\*\\s*([0-9:]+)/)?.[1]?.trim(),\n  event_title: text.match(/\\*\\*event_title:\\*\\*\\s*(.+)/)?.[1]?.trim(),\n  duration: text.match(/\\*\\*duration:\\*\\*\\s*(.+)/)?.[1]?.trim(),\n  action: text.match(/\\*\\*action:\\*\\*\\s*(.+)/)?.[1]?.trim(),\n  reply: text.match(/\\*\\*reply:\\*\\*\\s*\"([^\"]+)\"/)?.[1]?.trim(),\n    message_id: text.match(/\\*\\*Message-ID:\\*\\*\\s*(.+)/)?.[1]?.trim(),\n    thread_id: text.match(/\\*\\*Thread-ID:\\*\\*\\s*(.+)/)?.[1]?.trim(),\n    email_subject: text.match(/\\*\\*Email Subject:\\*\\*\\s*(.+)/)?.[1]?.trim(),\n    email_from: text.match(/\\*\\*Email From:\\*\\*\\s*(.+)/)?.[1]?.trim()\n};\nreturn [{ json: data }];\n*/"
+      },
+      "id": "d427635b-b06e-486a-9e99-9aaffb8aaae3",
+      "name": "Parse Classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "label_id",
+              "name": "label_id",
+              "value": "={{ $(\"Parse Classification\").item.json.classification === \"Interview\" ? \"Label_8837768566651190479\" : $(\"Parse Classification\").item.json.classification === \"Meeting\" ? \"Label_473517396684652694\" : $(\"Parse Classification\").item.json.classification === \"Job\" ? \"Label_2941305826928049278\" : $(\"Parse Classification\").item.json.classification === \"Study\" ? \"Label_3109173337631887440\" : \"Label_6745754591543531926\" }}",
+              "type": "string"
+            },
+            {
+              "id": "label_name",
+              "name": "label_name",
+              "value": "={{ $(\"Parse Classification\").item.json.classification === \"Interview\" ? \"Interview\" : $(\"Parse Classification\").item.json.classification === \"Meeting\" ? \"Meeting\" : $(\"Parse Classification\").item.json.classification === \"Job\" ? \"Job\" : $(\"Parse Classification\").item.json.classification === \"Study\" ? \"Study\" : \"Other\" }}",
+              "type": "string"
+            },
+            {
+              "id": "74e05f31-1488-41f4-a1b3-479a11ab0227",
+              "name": "message_id",
+              "value": "={{ $(\"Parse Classification\").item.json.message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "351abef1-5f89-48a2-b76f-93b2cc684b20",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "1c203cf6-ba80-47c6-9b9f-a18c2df4c728",
+      "name": "Map Category to Label",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatCohere",
+      "typeVersion": 1,
+      "position": [
+        256,
+        1264
+      ],
+      "id": "3c2ad715-27c1-4b5c-ad52-e5022d75d346",
+      "name": "Cohere Chat Model",
+      "credentials": {
+        "cohereApi": {
+          "id": "MJxCObXVTCbmXGH2",
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $json.thread_id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        1040
+      ],
+      "id": "e84eaae6-f6c2-45d5-ab9c-27543409521d",
+      "name": "Mark a message as read",
+      "webhookId": "4aec688b-289c-4721-aded-339383fb3cff",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "qOIXhM7T1mZMz0V7",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Email Subject: {{ $json.subject }}\nEmail From: {{ $json.from.text }}\nEmail Body: {{ $json.text }}\nEmail Date: {{ $json.date }}\nMessage-ID: {{ $json.headers[\"message-id\"] }}\nThread-ID: {{ $json.threadId }}\n\nAnalyze this email and extract information.",
+        "options": {
+          "systemMessage": "You are an intelligent email assistant that processes incoming emails.\n\nYour task:\n1. Classify email into: Interview, Meeting, Job, Study, Personal\n2. Detect if spam/promotion (ads, marketing, newsletters) → set is_spam: true\n3. Extract date and time from natural language (e.g., \"tomorrow at 10\", \"next Friday 2pm\")\n4. Convert relative dates to absolute dates (YYYY-MM-DD format)\n5. Detect if date is in the past → set action: \"ignore\"\n6. Generate event title from email content\n7. Estimate duration (default 60 minutes for meetings, 30 for interviews)\n8. Determine action: \"schedule\" (valid future date), \"ignore\" (spam/past date), or \"check_conflict\" (needs calendar check)\n9. Generate short professional reply\n10. Include the Message-ID in the output\n11. Include the Thread-ID in the output\n12. Include the Email Subject\n13. Include the Email From\n\nRules:\n- If no date/time found, set date and time to empty strings\n- If spam/promotion, set is_spam: true and action: \"ignore\"\n- If past date, set action: \"ignore\"\n- Use current date context to resolve relative dates\n- Reply should be brief and professional\n- Always include message_id field in output"
+        }
+      },
+      "id": "07085c4e-7e3f-4f79-9893-863f123d75ce",
+      "name": "AI Agent - Classify and Extract",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        176,
+        1040
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Email Received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Classify and Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Category Label": {
+      "main": [
+        [
+          {
+            "node": "Update Label Applied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Label Applied": {
+      "main": [
+        [
+          {
+            "node": "Has Scheduling Intent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Scheduling Intent?": {
+      "main": [
+        [
+          {
+            "node": "Check Past Date",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Scheduling Needed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Past Date": {
+      "main": [
+        [
+          {
+            "node": "Is Past Date?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Past Date?": {
+      "main": [
+        [
+          {
+            "node": "Past Date - Ignore",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Calendar Conflicts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Calendar Conflicts": {
+      "main": [
+        [
+          {
+            "node": "Detect Conflict & Find Slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Conflict & Find Slot": {
+      "main": [
+        [
+          {
+            "node": "Has Conflict?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Conflict?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Conflict Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Conflict Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Update Event Created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Event Created": {
+      "main": [
+        [
+          {
+            "node": "Generate Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Reply": {
+      "main": [
+        [
+          {
+            "node": "Update Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Spam?1": {
+      "main": [
+        [
+          {
+            "node": "Apply Spam Label",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map Category to Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Classification": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Category to Label": {
+      "main": [
+        [
+          {
+            "node": "Apply Category Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Classify and Extract",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark a message as read": {
+      "main": [
+        [
+          {
+            "node": "Is Spam?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Classify and Extract": {
+      "main": [
+        [
+          {
+            "node": "Parse Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2ae930a6-f1b7-4933-a08e-9c5f07121fec",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "577eae5cdf401bb966ef241c11e89371f56ac991a84c41d437f3b80bd11c5c33"
+  },
+  "id": "DW42mv5iIIz85FzN",
+  "tags": []
+}
